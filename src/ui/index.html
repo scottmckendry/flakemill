@@ -401,16 +401,27 @@
       .fleet-table tr.log-row td {
         padding: 0.5rem 0.65rem 0.9rem;
       }
-      .log-head {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        gap: 0.6rem;
-        margin-bottom: 0.35rem;
-        font-size: 0.72rem;
+      .log-view {
+        position: relative;
       }
-      .log-head a {
-        margin-left: auto;
+      /* Status sits in the top-right corner of the log box, inside its
+         padding, so it takes no vertical space away from the tail. Only
+         transient states are shown; at rest the head is empty and hidden. */
+      .log-head {
+        position: absolute;
+        top: 1px;
+        right: 1.1rem;
+        font-size: 0.67rem;
+        line-height: 1;
+        pointer-events: none;
+      }
+      .log-head .muted {
+        display: block;
+        padding: 0 0.4rem;
+        background: var(--bg);
+      }
+      .log-head .muted:empty {
+        display: none;
       }
       .log-output {
         margin: 0;
@@ -419,7 +430,10 @@
         background: var(--bg);
         font-size: 0.78rem;
         line-height: 1.5;
-        max-height: 24rem;
+        /* Fit the 20-line tail (LOG_LINES in the script below) exactly:
+           20 lines × 1.5 line-height + padding + border. A round 24rem
+           clips the last line and forces a scrollbar even unwrapped. */
+        max-height: calc(20 * 1.5em + 1.2rem + 4px);
         overflow: auto;
         white-space: pre-wrap;
         overflow-wrap: anywhere;
@@ -1220,9 +1234,7 @@
         // Which log backs each host's inline tail: the live build if this
         // host is building, else its failure log, else the published log.
         hostLogs = {};
-        hostPublishedLogs = {};
         sys.forEach((s) => {
-          hostPublishedLogs[s] = hostStats[s]?.log || null;
           if (activeBuild && activeBuild.host === s)
             hostLogs[s] = { log: activeBuild.log, live: true };
           else if (
@@ -1323,7 +1335,6 @@
       const LOG_LINES = 20;
       const openLogs = new Map(); // host -> { log, live, text, state, es, poll }
       let hostLogs = {}; // host -> { log, live } from the latest render
-      let hostPublishedLogs = {}; // host -> published log name (row's own link)
 
       const logEls = (host) => {
         let pre = null,
@@ -1377,8 +1388,7 @@
           const text = await r.text();
           if (openLogs.get(host) !== entry) return;
           logShow(host, entry, text);
-          if (entry.state === "loading\u2026")
-            logState(host, entry, `last ${LOG_LINES} lines`);
+          if (entry.state === "loading\u2026") logState(host, entry, "");
         } catch {
           if (openLogs.get(host) === entry && entry.text == null)
             logState(host, entry, "log unavailable");
@@ -1429,7 +1439,7 @@
         entry.live = false;
         logStop(entry);
         logTail(host, entry); // pick up the final output
-        logState(host, entry, "final output");
+        logState(host, entry, "");
       }
 
       // Reconcile open rows with the latest dashboard state: a new log for
@@ -1462,12 +1472,7 @@
       function logRowHtml(host) {
         const entry = openLogs.get(host);
         if (!entry) return "";
-        // Only add a full-log link when the row's duration/log cell has no
-        // link of its own; otherwise the two links sit next to each other.
-        const fullLink = hostPublishedLogs[host]
-          ? ""
-          : `<a href="/logs/${encodeURIComponent(entry.log)}" target="_blank" rel="noopener noreferrer">full log ↗</a>`;
-        return `<tr class="log-row"><td colspan="6"><div class="log-head"><span class="label">log tail</span><span class="muted" data-log-host="${esc(host)}">${esc(entry.state)}</span>${fullLink}</div><pre class="log-output" data-log-host="${esc(host)}">${esc(tailText(entry.text))}</pre></td></tr>`;
+        return `<tr class="log-row"><td colspan="6"><div class="log-view"><div class="log-head"><span class="muted" data-log-host="${esc(host)}">${esc(entry.state)}</span></div><pre class="log-output" data-log-host="${esc(host)}">${esc(tailText(entry.text))}</pre></div></td></tr>`;
       }
 
       $("systems").addEventListener("click", (e) => {
