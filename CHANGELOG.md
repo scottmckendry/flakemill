@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.1](https://github.com/scottmckendry/flakemill/compare/v0.6.0...v0.6.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **dashboard:** hide duplicate log link when building ([41c79a7](https://github.com/scottmckendry/flakemill/commit/41c79a721d05653132846d6d9ec97867675474af))
+* **dashboard:** prevent scrollbar in log tail window ([8627ad0](https://github.com/scottmckendry/flakemill/commit/8627ad0c6d8de54dd636d4f7b8a67dec36bc9f6b))
+
 ## [0.6.0](https://github.com/scottmckendry/flakemill/compare/v0.5.1...v0.6.0) (2026-11-27)
 
 
