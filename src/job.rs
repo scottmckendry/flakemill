@@ -196,17 +196,37 @@ fn remove_old_generations(serve_dir: &Path, current: &Path) -> Result<()> {
     Ok(())
 }
 
-fn collect_after_publish(serve_dir: &Path, work: &Path, current: &Path) {
+fn retire_old_generations_after_publish(serve_dir: &Path, current: &Path) {
     // Retiring is best-effort; stale roots are pruned by the GC anyway.
     if let Err(e) = remove_old_generations(serve_dir, current) {
         log::warn!("retiring old GC generations failed; GC will prune stale roots: {e:#}");
     }
-    if let Err(e) = run("nix-store", &["--gc"], work) {
+}
+
+fn collect_garbage(cfg: &Cfg) {
+    let cwd = if cfg.work_dir.is_dir() {
+        cfg.work_dir.as_path()
+    } else if cfg.serve_dir.is_dir() {
+        cfg.serve_dir.as_path()
+    } else {
+        Path::new("/")
+    };
+    if let Err(e) = run("nix-store", &["--gc"], cwd) {
         log::warn!("Nix store garbage collection failed; will retry: {e:#}");
     }
 }
 
 pub fn run_job(cfg: &Cfg, ui: &crate::ui::UiState) -> Result<()> {
+    let result = run_job_inner(cfg, ui);
+    // Always collect, not just after a successful publish: failed runs can
+    // build large dependency closures before failing. Unpublished generations
+    // are dropped when `run_job_inner` returns, while the last published
+    // generation stays rooted, so GC only reclaims rejected build outputs.
+    collect_garbage(cfg);
+    result
+}
+
+fn run_job_inner(cfg: &Cfg, ui: &crate::ui::UiState) -> Result<()> {
     // Previous manifest, if any. Used to keep the last-known toplevels/hosts
     // in the dashboard when a run is up-to-date or fails.
     let prev = read_manifest(&cfg.serve_dir);
@@ -285,7 +305,7 @@ pub fn run_job(cfg: &Cfg, ui: &crate::ui::UiState) -> Result<()> {
         )?;
         // Keep the previous roots if the new generation is incomplete.
         if all_rooted {
-            collect_after_publish(&cfg.serve_dir, work, &generation.keep());
+            retire_old_generations_after_publish(&cfg.serve_dir, &generation.keep());
         } else if let Err(e) = generation.close() {
             log::warn!("could not remove incomplete GC generation: {e:#}");
         }
@@ -416,7 +436,7 @@ pub fn run_job(cfg: &Cfg, ui: &crate::ui::UiState) -> Result<()> {
             failure: None,
         },
     )?;
-    collect_after_publish(&cfg.serve_dir, work, &generation.keep());
+    retire_old_generations_after_publish(&cfg.serve_dir, &generation.keep());
     Ok(())
 }
 
