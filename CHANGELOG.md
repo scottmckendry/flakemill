@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.2](https://github.com/scottmckendry/flakemill/compare/v0.6.1...v0.6.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **nix:** run gc after failed builds ([949f078](https://github.com/scottmckendry/flakemill/commit/949f07857d08c5222755cb647a2854e2ebd04671))
+
 ## [0.6.1](https://github.com/scottmckendry/flakemill/compare/v0.6.0...v0.6.1) (2026-12-11)
 
 
